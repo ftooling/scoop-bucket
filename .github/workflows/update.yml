@@ -1,0 +1,44 @@
+name: Update manifest
+
+on:
+  schedule:
+    - cron: "37 */6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Update manifest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+
+      - name: Update manifest from latest release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/update-manifest.py
+
+      - name: Commit and push manifest update
+        shell: bash
+        run: |
+          if git diff --quiet -- bucket/fcode.json; then
+            echo "Manifest is already up to date"
+            exit 0
+          fi
+          version="$(python3 -c 'import json; print(json.load(open("bucket/fcode.json"))["version"])')"
+          git config user.name "Furkan Köykıran"
+          git config user.email "furkankoykiran@gmail.com"
+          git add bucket/fcode.json
+          git commit -m "chore(manifest): update fcode to ${version}"
+          git push
